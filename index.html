@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal do Aluno - Colégio CESE</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root {
+      --navy-dark: #06162C;
+      --navy-primary: #0B2545;
+      --navy-light: #134074;
+      --navy-accent: #1D4ED8;
+      --green-success: #10B981;
+      --green-soft: #E6F4EA;
+      --gold-primary: #D4AF37;
+      --gold-dark: #B45309;
+      --gold-soft: #FFFBEB;
+      --red-primary: #EF4444;
+      --red-soft: #FEE2E2;
+      --bg-gradient: linear-gradient(135deg, #F8FAFC 0%, #E2E8F0 100%);
+      --card-bg: #FFFFFF;
+      --border-color: #E2E8F0;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 24px;
+      --shadow-md: 0 12px 34px rgba(15, 23, 42, 0.08);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: var(--bg-gradient); color: var(--text-main); min-height: 100vh; font-size: 14px; }
+
+    .screen { display: none; min-height: 100vh; animation: fadeIn 0.4s ease-out forwards; }
+    .screen.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .logo-container { text-align: center; margin-bottom: 20px; }
+    .logo-container img { max-width: 220px; height: auto; object-fit: contain; }
+    .logo-navbar img { height: 45px; width: auto; object-fit: contain; }
+
+    #login-screen {
+      background: radial-gradient(circle at top right, var(--navy-light) 0%, var(--navy-dark) 100%);
+      display: none; align-items: center; justify-content: center; padding: 24px;
+    }
+    #login-screen.active { display: flex; }
+    .login-container {
+      background: rgba(255, 255, 255, 0.98); border-radius: var(--radius-lg); padding: 40px; 
+      width: 100%; max-width: 460px; box-shadow: 0 32px 64px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-area { text-align: center; margin-bottom: 24px; }
+    .brand-area h1 { font-size: 1.8rem; color: var(--navy-dark); font-weight: 800; }
+    .brand-area p { color: var(--text-muted); font-size: 0.9rem; margin-top: 4px; }
+
+    .role-selector { display: flex; background: #F1F5F9; border-radius: var(--radius-md); padding: 4px; margin-bottom: 28px; gap: 4px; }
+    .role-tab { flex: 1; padding: 12px 8px; border: none; background: transparent; border-radius: 10px; font-size: 0.8rem; font-weight: 600; cursor: pointer; color: var(--text-muted); }
+    .role-tab.active { background: #FFFFFF; color: var(--navy-primary); font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+
+    .input-group { margin-bottom: 18px; }
+    .input-group label { display: block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--navy-light); margin-bottom: 6px; }
+    .input-group input, .input-group select { width: 100%; padding: 14px 16px; border: 2px solid var(--border-color); border-radius: var(--radius-sm); outline: none; font-size: 0.95rem; }
+    .input-group input:focus, .input-group select:focus { border-color: var(--navy-light); }
+
+    .btn-submit { padding: 14px 24px; background: linear-gradient(135deg, var(--navy-primary), var(--navy-light)); color: #FFF; border: none; border-radius: var(--radius-sm); font-weight: 700; cursor: pointer; font-size: 0.95rem; transition: background 0.2s; }
+    .btn-submit:hover { opacity: 0.95; }
+    .btn-full { width: 100%; }
+    .btn-success { background: linear-gradient(135deg, #10B981, #059669); }
+    
+    .login-error { background: var(--red-soft); color: var(--red-primary); padding: 12px; border-radius: var(--radius-sm); margin-bottom: 16px; display: none; font-weight: 500; border-left: 4px solid var(--red-primary); }
+
+    .navbar { background: #FFF; padding: 0 32px; height: 75px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow-md); border-bottom: 2px solid var(--gold-primary); }
+    .nav-brand { display: flex; align-items: center; gap: 14px; }
+    .nav-actions { display: flex; align-items: center; gap: 16px; }
+    .btn-logout { padding: 8px 16px; border: 2px solid var(--border-color); background: transparent; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; color: var(--navy-primary); transition: all 0.2s; }
+    .btn-logout:hover { background: #F1F5F9; border-color: var(--navy-primary); }
+    .badge-role { padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; background: #E2E8F0; color: var(--text-muted); }
+    .badge-role.coord { background: var(--gold-soft); color: var(--gold-dark); }
+    .badge-role.prof { background: #E0F2FE; color: #0369A1; }
+
+    .container { max-width: 1140px; margin: 0 auto; padding: 32px 24px; }
+    .dashboard-card { background: #FFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 28px; margin-bottom: 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+    .card-header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    
+    .navigation-tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 2px solid var(--border-color); overflow-x: auto; }
+    .nav-tab-item { padding: 12px 20px; border: none; background: transparent; font-weight: 600; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; transition: all 0.2s; }
+    .nav-tab-item:hover { color: var(--navy-primary); }
+    .nav-tab-item.active { color: var(--navy-primary); border-bottom-color: var(--navy-primary); font-weight: 700; }
+
+    .content-panel { display: none; }
+    .content-panel.active { display: block; }
+
+    .table-responsive { overflow-x: auto; border-radius: var(--radius-md); border: 1px solid var(--border-color); }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted); padding: 14px; background: #F8FAFC; border-bottom: 2px solid var(--border-color); }
+    td { padding: 14px; border-bottom: 1px solid #F1F5F9; font-size: 0.9rem; }
+    tr:last-child td { border-bottom: none; }
+    
+    .btn-action { background: none; border: none; cursor: pointer; font-size: 1.1rem; padding: 4px; border-radius: 4px; transition: background 0.2s; margin-right: 4px; }
+    .btn-action:hover { background: #F1F5F9; }
+
+    .stage-section-banner { background: var(--navy-primary); color: #FFF; border-radius: var(--radius-md) var(--radius-md) 0 0; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; margin-top: 24px; }
+    .stage-section-banner.locked { background: #64748B; }
+    .lock-badge { font-size: 0.7rem; background: rgba(0,0,0,0.25); padding: 4px 10px; border-radius: 4px; font-weight: 700; text-transform: uppercase; }
+    .grades-input-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; padding: 20px; background: #F8FAFC; border: 1px solid var(--border-color); border-top: none; margin-bottom: 20px; }
+    .grade-input-card { background: #FFF; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px; text-align: center; }
+    .grade-input-card label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--navy-light); margin-bottom: 2px; }
+    .grade-input-card span { display: block; font-size: 0.65rem; color: var(--text-muted); margin-bottom: 6px; }
+    .grade-input-card input { width: 100%; padding: 8px; border: 2px solid var(--border-color); border-radius: var(--radius-sm); font-size: 1.1rem; font-weight: 700; text-align: center; outline: none; }
+    .grade-input-card input:focus { border-color: var(--navy-accent); }
+    .grade-input-card input:disabled { background: #F1F5F9; color: #94A3B8; cursor: not-allowed; }
+
+    .family-hero-header { background: #FFF; padding: 40px 24px 40px; text-align: center; border-bottom: 4px solid var(--gold-primary); position: relative; }
+    .btn-family-logout { position: absolute; top: 20px; right: 20px; padding: 8px 16px; border: 2px solid var(--border-color); background: #FFF; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; color: var(--navy-primary); }
+    .family-hero-header h2 { font-family: 'Playfair Display', serif; font-size: 2rem; color: var(--navy-dark); margin-top: 10px; }
+    .family-hero-header p { color: var(--text-muted); font-size: 1rem; font-weight: 500; margin-top: 4px; }
+    .section-tag { background: var(--gold-soft); color: var(--gold-dark); display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 10px; }
+    
+    .family-content { max-width: 900px; margin: 0 auto; padding: 32px 24px; }
+    .subject-report-card { background: #FFF; border-radius: var(--radius-md); padding: 24px; margin-bottom: 20px; border: 1px solid var(--border-color); box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+    .subject-title { font-size: 1.2rem; font-weight: 800; color: var(--navy-dark); border-bottom: 2px solid #F1F5F9; padding-bottom: 8px; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .grade-pills-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; background: #F8FAFC; padding: 12px; border-radius: 8px; border: 1px solid #E2E8F0; justify-content: space-between; align-items: center; }
+    .grade-pill-item { font-size: 0.88rem; color: var(--text-main); }
+    .stage-status-badge { padding: 3px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+    .stage-status-badge.aprovado { background: var(--green-soft); color: var(--green-success); }
+    .stage-status-badge.reprovado { background: var(--red-soft); color: var(--red-primary); }
+    
+    .subject-footer-row { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border-color); font-weight: 700; font-size: 0.95rem; }
+    .final-stage-grade { font-size: 1.1rem; padding: 4px 12px; border-radius: 6px; }
+    .final-stage-grade.ok { background: var(--green-soft); color: var(--green-success); }
+    .final-stage-grade.bad { background: var(--red-soft); color: var(--red-primary); }
+
+    .danger-banner-alert { background: var(--red-soft); border-left: 5px solid var(--red-primary); padding: 16px; border-radius: var(--radius-sm); margin-bottom: 20px; color: #7F1D1D; }
+    .danger-banner-alert h4 { font-weight: 800; margin-bottom: 4px; font-size: 0.9rem; }
+    .danger-banner-alert p { font-size: 0.85rem; line-height: 1.4; }
+
+    .popup-mask { position: fixed; top:0; left:0; width:100vw; height:100vh; background: rgba(15, 23, 42, 0.6); display:none; align-items:center; justify-content:center; z-index: 1000; padding: 20px; overflow-y: auto; }
+    .popup-mask.active { display: flex; }
+    .popup-box { background: #FFF; padding: 32px; border-radius: var(--radius-lg); max-width: 520px; width: 100%; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); text-align: center; }
+
+    .legend-box { background: #FFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 20px; margin-bottom: 20px; }
+    .legend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; text-align: left; }
+    .legend-item { font-size: 0.8rem; color: var(--text-muted); }
+    .legend-item b { color: var(--navy-primary); }
+
+    .normative-box { background: #0F172A; color: #F1F5F9; padding: 24px; border-left: 6px solid #D4AF37; border-radius: var(--radius-sm); text-align: left; }
+    .normative-title { font-weight: 900; font-size: 1rem; margin-bottom: 8px; color: #D4AF37; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .app-footer { background: var(--navy-dark); color: rgba(255,255,255,0.6); padding: 40px 24px; font-size: 0.75rem; border-top: 5px solid var(--gold-primary); text-align: center; }
+    .checkbox-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-height: 150px; overflow-y: auto; border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; }
+    .checkbox-item { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+    .checkbox-item input { width: auto; margin: 0; }
+  </style>
+</head>
+<body>
+
+<div id="modal-alert" class="popup-mask">
+  <div class="popup-box" style="border-top: 6px solid var(--red-primary);">
+    <div style="font-size: 3rem; margin-bottom: 10px;">⚠️</div>
+    <h3 style="color: var(--red-primary); font-size: 1.5rem; font-weight: 800;">ALERTA</h3>
+    <div id="modal-alert-text" style="font-size: 0.95rem; color: var(--text-main); line-height: 1.6; margin: 20px 0; text-align: left; background: #FFF5F5; padding: 15px; border-radius: 6px;"></div>
+    <button class="btn-submit btn-full" onclick="hideModal('modal-alert')">Entendido</button>
+  </div>
+</div>
+
+<div id="modal-edit" class="popup-mask">
+  <div class="popup-box" style="text-align: left;">
+    <h3 id="edit-modal-title" style="font-size: 1.3rem; margin-bottom: 20px; color: var(--navy-dark); font-weight: 800;">Editar Registro</h3>
+    <div id="edit-modal-fields" style="margin-bottom: 24px;"></div>
+    <div style="display: flex; gap: 12px;">
+      <button class="btn-logout" style="flex:1" onclick="hideModal('modal-edit')">Cancelar</button>
+      <button class="btn-submit" style="flex:1" id="edit-modal-save-btn">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div id="login-screen" class="screen active">
+  <div class="login-container">
+    <div class="logo-container"><img src="LOGO CESE.jpg" alt="Colégio CESE"></div>
+    <div class="brand-area">
+      <h1>Portal do Aluno</h1>
+      <p>Acompanhamento Pedagógico em Tempo Real</p>
+    </div>
+    
+    <div class="role-selector">
+      <button class="role-tab active" onclick="changeLoginRole('coord', this)">🏫 Coordenação</button>
+      <button class="role-tab" onclick="changeLoginRole('prof', this)">👨‍🏫 Professor</button>
+      <button class="role-tab" onclick="changeLoginRole('fam', this)">👨‍👩‍👧 Família</button>
+    </div>
+
+    <div class="login-error" id="login-error-msg">Dados de acesso inválidos. Verifique as credenciais.</div>
+
+    <div id="form-block-coord">
+      <div class="input-group"><label>Usuário</label><input id="login-c-user" value="coordenacao"></div>
+      <div class="input-group"><label>Senha Master</label><input id="login-c-pass" type="password" value="cese2026"></div>
+      <button class="btn-submit btn-full" onclick="executeCoordLogin()">Acessar Painel</button>
+    </div>
+
+    <div id="form-block-prof" style="display:none">
+      <div class="input-group"><label>Usuário Docente</label><input id="login-p-user" placeholder="Seu usuário"></div>
+      <div class="input-group"><label>Senha</label><input id="login-p-pass" type="password" placeholder="Senha"></div>
+      <button class="btn-submit btn-full" onclick="executePhyProfLogin()">Entrar</button>
+    </div>
+
+    <div id="form-block-fam" style="display:none">
+      <div class="input-group"><label>Código do Aluno</label><input id="login-f-code" placeholder="Ex: ALU001" style="text-transform:uppercase"></div>
+      <div class="input-group"><label>Senha Familiar</label><input id="login-f-pass" type="password" placeholder="Sua senha"></div>
+      <button class="btn-submit btn-full" onclick="executeFamilyLogin()">Visualizar Boletim</button>
+    </div>
+  </div>
+</div>
+
+<div id="screen-coord" class="screen">
+  <nav class="navbar">
+    <div class="nav-brand logo-navbar"><img src="LOGO CESE.jpg" alt="CESE"></div>
+    <div class="nav-actions">
+      <span class="badge-role coord">Administração</span>
+      <button class="btn-logout" onclick="performLogout()">Sair</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="navigation-tabs">
+      <button class="nav-tab-item active" onclick="navigateSubTab('alunos', this)">Estudantes</button>
+      <button class="nav-tab-item" onclick="navigateSubTab('comps', this)">Componentes Curriculares</button>
+      <button class="nav-tab-item" onclick="navigateSubTab('profs', this)">Professores</button>
+      <button class="nav-tab-item" onclick="navigateSubTab('notas', this)">Lançar Notas</button>
+      <button class="nav-tab-item" onclick="navigateSubTab('faltas', this)">Faltas</button>
+    </div>
+
+    <div id="pane-alunos" class="content-panel active">
+      <div class="dashboard-card">
+        <div class="card-header-actions">
+          <h3>Listagem de Alunos</h3>
+          <button class="btn-submit btn-success" onclick="openCreateStudentModal()">+ Novo Aluno</button>
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead><tr><th>Nome</th><th>Turma</th><th>Código</th><th>Senha</th><th>Ações</th></tr></thead>
+            <tbody id="render-tb-alunos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="pane-comps" class="content-panel">
+      <div class="dashboard-card">
+        <div class="card-header-actions">
+          <h3>Componentes Curriculares</h3>
+          <button class="btn-submit btn-success" onclick="openCreateCompModal()">+ Novo Componente</button>
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead><tr><th>Nome do Componente</th><th>Tipo/Agrupamento</th><th>Ações</th></tr></thead>
+            <tbody id="render-tb-comps"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="pane-profs" class="content-panel">
+      <div class="dashboard-card">
+        <div class="card-header-actions">
+          <h3>Corpo Docente</h3>
+          <button class="btn-submit btn-success" onclick="openCreateProfModal()">+ Novo Professor</button>
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead><tr><th>Nome</th><th>Usuário</th><th>Componentes Associados</th><th>Ações</th></tr></thead>
+            <tbody id="tb-render-profs"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="pane-notas" class="content-panel">
+      <div class="dashboard-card">
+        <h3>Lançamento de Notas - Modo Coordenação Master</h3>
+        <p style="color:var(--green-success); font-weight:700; margin-bottom:20px;">🔓 Acesso Irrestrito: Todas as etapas abertas para edição.</p>
+        <div class="input-group"><label>Turma</label><select id="filter-c-group" onchange="syncStudentDropdown('filter-c-group', 'filter-c-student', 'filter-c-subject')"><option value="">Selecione...</option><option>1ª A</option><option>1ª B</option><option>2ª A</option><option>2ª B</option><option>3ª A</option><option>3ª B</option></select></div>
+        <div class="input-group"><label>Aluno</label><select id="filter-c-student" onchange="syncSubjectDropdown('filter-c-student', 'filter-c-subject')"></select></div>
+        <div class="input-group"><label>Componente Curricular</label><select id="filter-c-subject" onchange="generateGradesForm(false)"></select></div>
+        <div id="area-form-notas-master"></div>
+      </div>
+    </div>
+
+    <div id="pane-faltas" class="content-panel">
+      <div class="dashboard-card">
+        <h3>Registro de Faltas Global</h3>
+        <div class="input-group"><label>Turma</label><select id="abs-group" onchange="syncStudentDropdown('abs-group', 'abs-student', null)"><option value="">Selecione...</option><option>1ª A</option><option>1ª B</option><option>2ª A</option><option>2ª B</option><option>3ª A</option><option>3ª B</option></select></div>
+        <div class="input-group"><label>Estudante</label><select id="abs-student" onchange="generateAttendanceForm()"></select></div>
+        <div id="area-form-faltas"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="screen-prof" class="screen">
+  <nav class="navbar">
+    <div class="nav-brand logo-navbar"><img src="LOGO CESE.jpg" alt="CESE"></div>
+    <div class="nav-actions"><span class="badge-role prof" id="lbl-prof-name">Professor</span><button class="btn-logout" onclick="performLogout()">Sair</button></div>
+  </nav>
+  <div class="container">
+    <div class="dashboard-card">
+        <h3>Lançamento de Notas Dedicado</h3>
+        <div id="prof-date-warning" style="background:var(--gold-soft); border-left:4px solid var(--gold-primary); padding:12px; margin-bottom:20px; font-size:0.85rem; color:var(--gold-dark); font-weight:600;"></div>
+        
+        <div class="input-group"><label>Turma</label><select id="filter-p-group" onchange="syncStudentDropdown('filter-p-group', 'filter-p-student', 'filter-p-subject')"><option value="">Selecione...</option><option>1ª A</option><option>1ª B</option><option>2ª A</option><option>2ª B</option><option>3ª A</option><option>3ª B</option></select></div>
+        <div class="input-group"><label>Estudante</label><select id="filter-p-student" onchange="syncSubjectDropdown('filter-p-student', 'filter-p-subject')"></select></div>
+        <div class="input-group"><label>Componente Curricular</label><select id="filter-p-subject" onchange="generateGradesForm(true)"></select></div>
+        <div id="area-form-notas-prof"></div>
+    </div>
+  </div>
+</div>
+
+<div id="family-screen" class="screen">
+  <div class="family-hero-header">
+    <button class="btn-family-logout" onclick="performLogout()">Sair</button>
+    <div class="logo-container"><img src="LOGO CESE.jpg" alt="Colégio CESE"></div>
+    <div class="section-tag">Boletim Informativo Digital</div>
+    <h2 id="lbl-fam-student-name">Estudante</h2>
+    <p id="lbl-fam-student-group">Série</p>
+  </div>
+
+  <div class="family-content">
+    <div id="container-alertas-familia"></div>
+    <div id="container-boletim-etapas"></div>
+
+    <div class="legend-box">
+      <h4 style="color:var(--navy-primary); font-size:0.85rem; text-transform:uppercase; font-weight:800;">Legenda das Avaliações</h4>
+      <div class="legend-grid">
+        <div class="legend-item"><b>AV1:</b> Avaliando 1</div>
+        <div class="legend-item"><b>AV2:</b> Avaliando 2</div>
+        <div class="legend-item"><b>AF:</b> Avaliação Final</div>
+        <div class="legend-item"><b>SIM.:</b> Simulado</div>
+        <div class="legend-item"><b>AQ:</b> Avaliação Qualitativa</div>
+        <div class="legend-item"><b>PE:</b> Pontos extras</div>
+        <div class="legend-item"><b>REC.:</b> Recuperação da Etapa</div>
+      </div>
+    </div>
+
+    <div class="normative-box">
+      <div class="normative-title">📌 Nota Normativa Regulamentar</div>
+      <p style="font-size: 0.85rem; line-height: 1.6;">Os dados dispostos neste ambiente virtual servem exclusivamente para o monitoramento contínuo das famílias e do corpo docente. O histórico acadêmico definitivo com validade civil e jurídica é emitido tão somente pela Secretaria Geral do Colégio CESE.</p>
+    </div>
+  </div>
+</div>
+
+<footer class="app-footer">
+  <div class="container" style="padding:0">
+    <p style="margin-bottom:10px;"><strong>© 2026 Colégio CESE</strong> - Gestão Pedagógica Unificada</p>
+    <p style="font-size:0.7rem; opacity:0.7; max-width:800px; margin:0 auto;">Regulamento Interno: Critérios de aproveitamento calculados eletronicamente sob homologação da coordenação técnica.</p>
+  </div>
+</footer>
+
+<script>
+// =========================================================================
+// CONFIGURAÇÃO DO BANCO DE DADOS (FIRESTORE) - ATUALIZADO VIA CONSOLE
+// =========================================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyAp7iUEh4sDTHHvG89ycoKmK-id2q2UIec",
+  authDomain: "boletim-cese-b1c42.firebaseapp.com",
+  databaseURL: "https://boletim-cese-b1c42-default-rtdb.firebaseio.com",
+  projectId: "boletim-cese-b1c42",
+  storageBucket: "boletim-cese-b1c42.appspot.com",
+  messagingSenderId: "329693458003",
+  appId: "1:329693458003:web:2f89b67a3d416519fea0a6"
+};
+
+firebase.initializeApp(firebaseConfig);
+const dbFirestore = firebase.firestore();
+
+let db = { alunos: [], comps: [], profs: [], notas: {}, faltas: {}, masterPass: 'cese2026' };
+let currentSessionRole = '';
+let currentSessionUser = null;
+
+function saveLocalState() {
+  localStorage.setItem('cese_cached_db', JSON.stringify(db));
+}
+
+function loadLocalState() {
+  const cached = localStorage.getItem('cese_cached_db');
+  if (cached) {
+    const parsed = JSON.parse(cached);
+    db.alunos = parsed.alunos || [];
+    db.comps = parsed.comps || [];
+    db.profs = parsed.profs || [];
+    db.notas = parsed.notas || {};
+    db.faltas = parsed.faltas || {};
+  }
+}
+
+// =========================================================================
+// REGRAS DE BLOQUEIO TEMPORAL (2026)
+// =========================================================================
+function getCurrentActiveStage() {
+  const hoje = new Date();
+  const inicioEtapa2 = new Date('2026-06-06T00:00:00');
+  const fimEtapa2 = new Date('2026-09-09T23:59:59');
+  const inicioEtapa3 = new Date('2026-09-10T00:00:00');
+  const fimEtapa3 = new Date('2026-12-24T23:59:59');
+
+  if (hoje >= inicioEtapa2 && hoje <= fimEtapa2) return 2;
+  if (hoje >= inicioEtapa3 && hoje <= fimEtapa3) return 3;
+  return 1;
+}
+
+// =========================================================================
+// LISTAS DE COMPONENTES E PLANILHAS PARA AUTO-INJEÇÃO NO FIRESTORE
+// =========================================================================
+const RAW_COMPONENTES = [
+  { nome: "Língua Portuguesa", tipo: "normal" },
+  { nome: "Álgebra", tipo: "Álgebra" },
+  { nome: "Geometria", tipo: "Geometria" },
+  { nome: "História Geral", tipo: "História Geral" },
+  { nome: "História do Brasil", tipo: "História do Brasil" },
+  { nome: "Química", tipo: "normal" },
+  { nome: "Física", tipo: "normal" },
+  { nome: "Projeto de Vida", tipo: "normal" },
+  { nome: "Filosofia/Sociologia", tipo: "normal" },
+  { nome: "Repertório Cultural (Arte)", tipo: "normal" },
+  { nome: "Literatura", tipo: "normal" },
+  { nome: "Redação", tipo: "normal" },
+  { nome: "Inglês", tipo: "normal" },
+  { nome: "Biologia", tipo: "normal" },
+  { nome: "Geografia", tipo: "normal" },
+  { nome: "Educação Física", tipo: "normal" }
+];
+
+const RAW_ALUNOS = {
+  "1ª A": ["ANDRÉ LUIZ VASCONCELOS","ARTHUR FELIPE FERREIRA SOARES","BERNARDO JOSE BRITO REIS","DARAH CRISTINA NUNES BORGES","DAVI NASCIMENTO LOPES","DAVY LUCA BARBOSA ALVES","EMANUELLY AURÉLIA MENDES","EZEQUIEL MARTINS","GABRIELA FERNANDES MADEIRA","GUILHERME RODRIGUES SILVA","HENRIQUE CARVALHO SANTOS","JOÃO PEDRO LIMA SOUZA FERNANDES","LETICIA STEFANE","LUIZA VIEIRA","LUCAS EMANUEL SOARES MOURA","LUCAS FONTES DE ALVARENGA","LUCAS SANTOS VIEIRA","MANUELA BRUM CABRAL","MARIA CLARA NOLASCO COSTA RIBEIRO","MARIA EDUARDA CARVALHO","MARIA FERNANDA SILVA COSTA","MATHEUS HENRIQUE LEITE","MIGUEL ANTONIO ALMEIDA NATIVIDADE","MIGUEL LOPES MARCHIORI","RAFAELA GLORIA ZEFERINO SANTOS","RAFAELLA FERNANDES DRUMMOND","SARA RODRIGUES SANTANA"],
+  "1ª B": ["ANA RAQUEL AZEVEDO MAGALHAES","ANA LIVIA DOS SANTOS LEITE","ANTONIA FELIX GUIMARAES","BERNARDO MOREIRA DUTRA","BERNARDO SILVEIRA ARAÚJO","CAMILY VENTURA MARTINS","CECÍLIA MOURA FERREIRA","EMANUELY VITORIA","HENRIQUE RODRIGUES DE OLIVEIRA","HIRAM VALADARES MORAIS","ISABELA MOREIRA COSTA","JOÃO PEDRO CASTRO","JOÃO PEDRO MEDEIROS MARTINS","JOÃO VICTOR DA SILVA","LAYZA MARIA BATISTA DE ABREU CORREIA","MARCO ANTONIO JORGE","MARIA VITORIA AMARO AMORIM","MARIANA CECILIA VALADARES","MARIANA OLIVEIRA LISBOA","MAYA MORENO","MURILO GONÇALVES","PRISCILLA DE ASSIS ANDRADE DUARTE","ROBSON MAURÍCIO AGUIAR ARAÚJO","SOFIA MAYRA DIAS SILVA","VICTOR MIGUEL MAIA SILVA CRUZ","VICTORIA MATOSO MOTTA","YARA FERNANDES SANTOS"],
+  "2ª A": ["ANA ALICE FERNANDES SILVA GOMES","ANA CAROLINA MAIA SILVA REIS","ARTHUR RAFAEL DE ALMEIDA","BERNARDO EMANUEL COSTA GREGÓRIO","BIANCA CAMPOS ASSIS","DAVI COLOMBO FERNANDES SILVA","DAVI DUARTE GOMES","GABRIEL DE QUEIROZ","GIOVANNA GUIMARÃES ALBINO","GUSTAVO DA MATTA TORRE","KAUÃ PABLO RODRIGUES SILVA","LAÍS VITÓRIA SILVA MOREIRA","MARIA VICTÓRIA COSTA GOMES","MATEUS ARAÚJO DE SOUZA","RAFAEL BALDER BARBOSA OLIVEIRA","VITOR GABRIEL CANDIDO CAMPOS","YANNE KELLEN RODRIGUES SANTOS"],
+  "2ª B": ["ANA BEATRIZ OLIVEIRA MENDES","ANA BEATRIZ RIBEIRO NUNES","BERNARDO DRUMOND ASSIS COURA","CAROLINA ALVES DA SILVA SANTOS","DAVI LUCAS SALGADO DE OLIVEIRA","EMANUEL VITOR SANTOS DANIEL SILVA","JOÃO GUILHERME PEDROSA SOUZA CAMPOS","JOÃO HENRIK SANTOS SIQUEIRA","LARA COSTA AMARO","LAURO COSTA CABRAL","LURIAN SARA NONATO DA CRUZ","MARIA FERNANDA DE OLIVEIRA SILVA","MATEUS PROCÓPIO FONTES DE ALVARENGA","RAFAEL PRADO CALHAU NUNES","RAFAELA DE LIMA ALMEIDA","RICHARD HENRIQUE"],
+  "3ª A": ["ANA CAROLINA APARECIDA SANTOS DUARTE","ANA CLARA FLORES COSTA","BÁRBARA MARINHO DE ARAÚJO OLIVEIRA","GABRIEL RIBEIRO DOS SANTOS","GUSTAVO HENRIQUE SOUZA","JHOVANNA MOTTA","JORGE Lucas BRITO FERREIRA","JOSHUA FARIA DA SILVEIRA","JULIA MARA SILVA FERNANDES","KELLY MONTEIRO FURTADO","LUNA DE BRITO MARTUCHELLY","MARIA EDUARDA SILVA MONTEIRO","MARIA FERNANDA PASSOS DA CRUZ ABREU","MARIA FLÁVIA ALMEIDA COIMBRA","MARIA LUIZA JAHÚ DE OLIVEIRA","MARIANA CRISTINA DOS SANTOS OLIVEIRA","MELINA CARDINALLE LAGE","NICOLAS MARX CAMILO SANTOS RAMOS","PEDRO LUCAS ROSA GONÇALVES","RUY ANDRADE COSTA","THIAGO ANDRE EVANGELISTA","VINICIUS DE LIMA ALMEIDA"],
+  "3ª B": ["DANIEL ESPINDOLA GOMES","DAVI SANTOS OLIVEIRA DIAS","GABRIEL FELIX OLIVEIRA","HENRIQUE SIMÕES MATOZO","ISAQUE BARBOSA DE PAULA","JOÃO VITOR DE OLIVEIRA CASCARDO SILVA","KEVERSON FIGUEREDO ALVES","LARA GABRIELLY SILVA FERREIRA","LETICIA BEATRIZ GONÇALVES","LETÍCIA GOMES MEIRELES CAETANO","LIVIA GABRIELY VENTURA COELHO","LUIS FILIPE CAETANO","MARIA CLARA MENEGACI DO CARMO","MARIA EDUARDA SILVA BARBOSA","MARIANA COELHO ALMEIDA SILVA","MARINA CECILIA COIMBRA CAETANO","MATHEUS DIAS MIRANDA","RAIANNY KETELEN FERREIRA GUIMARAES","RAQUEL OLIVEIRA FERNANDES","RHIAN VINÍCIUS DA SILVA MORAES VIEIRA","SÉRGIO DE SOUZA MOREIRA","SOFIA OLIVEIRA GOMES"]
+};
+
+// ESSA FUNÇÃO GARANTE QUE OS DADOS SÃO SALVOS DE VERDADE NO FIRESTORE SE ESTIVER VAZIO
+async function verificarEExecutarPreCarga() {
+  if (db.comps.length === 0) {
+    for (const comp of RAW_COMPONENTES) {
+      await dbFirestore.collection("componentes").add(comp);
+    }
+  }
+  if (db.alunos.length === 0) {
+    let globalIdx = 1;
+    for (const [turma, nomes] of Object.entries(RAW_ALUNOS)) {
+      for (const nome of nomes) {
+        const aluno = {
+          nome: nome.toUpperCase(),
+          turma: turma,
+          code: "ALU" + String(globalIdx).padStart(3, '0'),
+          pass: "CESE" + String(globalIdx).padStart(3, '0') // Padroniza senha para facilitar acesso das famílias
+        };
+        await dbFirestore.collection("alunos").add(aluno);
+        globalIdx++;
+      }
+    }
+  }
+  saveLocalState();
+  renderAllCoordLists();
+}
+
+// =========================================================================
+// INICIALIZAÇÃO DA SESSÃO E ESCUTA ATIVA DO BANCO
+// =========================================================================
+window.addEventListener('DOMContentLoaded', () => {
+  loadLocalState();
+  renderAllCoordLists();
+
+  const currentStage = getCurrentActiveStage();
+  const warningDiv = document.getElementById('prof-date-warning');
+  if(warningDiv) {
+    if(currentStage === 2) {
+      warningDiv.innerText = "📅 Período Atual: 2ª Etapa (06/06 a 09/09/2026). As etapas 1 e 3 encontram-se trancadas para alteração docente.";
+    } else if(currentStage === 3) {
+      warningDiv.innerText = "📅 Período Atual: 3ª Etapa (10/09 a 24/12/2026). As etapas 1 e 2 encontram-se trancadas para alteração docente.";
+    } else {
+      warningDiv.innerText = "📅 Período fora das janelas padrão de lançamento regular.";
+    }
+  }
+
+  // Sincronizações automáticas que atualizam a tela e o cache sem apagar dados antigos
+  dbFirestore.collection("alunos").onSnapshot(s => {
+    if(!s.empty) {
+      db.alunos = []; s.forEach(d => db.alunos.push({id: d.id, ...d.data()}));
+      db.alunos.sort((a,b) => a.nome.localeCompare(b.nome));
+      saveLocalState();
+      renderAllCoordLists();
+    } else {
+      verificarEExecutarPreCarga();
+    }
+  });
+
+  dbFirestore.collection("componentes").onSnapshot(s => {
+    if(!s.empty) {
+      db.comps = []; s.forEach(d => db.comps.push({id: d.id, ...d.data()}));
+      db.comps.sort((a,b) => a.nome.localeCompare(b.nome));
+      saveLocalState();
+      renderAllCoordLists();
+    }
+  });
+
+  dbFirestore.collection("professores").onSnapshot(s => {
+    db.profs = []; s.forEach(d => db.profs.push({id: d.id, ...d.data()}));
+    db.profs.sort((a,b) => a.nome.localeCompare(b.nome));
+    saveLocalState();
+    renderAllCoordLists();
+  });
+
+  dbFirestore.collection("notas").onSnapshot(s => {
+    s.forEach(d => db.notas[d.id] = d.data());
+    saveLocalState();
+  });
+
+  dbFirestore.collection("faltas").onSnapshot(s => {
+    s.forEach(d => db.faltas[d.id] = d.data());
+    saveLocalState();
+  });
+});
+
+// =========================================================================
+// MÉTODOS DE CÁLCULO E PESOS (MATEMÁTICA E HISTÓRIA AGRUPADOS)
+// =========================================================================
+function getPeso(etapa, tipo, compTipo) {
+  const isHalf = ["Álgebra", "Geometria", "História Geral", "História do Brasil"].includes(compTipo);
+  const mult = isHalf ? 0.5 : 1.0;
+
+  if (etapa === 1) {
+    if (["AV1", "AV2", "AF", "AQ", "SIM"].includes(tipo)) return 6.0 * mult;
+    if (tipo === "PE") return 2.0 * mult;
+    return 0;
+  } else if (etapa === 2 || etapa === 3) {
+    if (["AV1", "AV2", "AF", "SIM"].includes(tipo)) return 8.0 * mult;
+    if (tipo === "AQ") return 3.0 * mult;
+    if (["PE", "REC"].includes(tipo)) return 2.0 * mult;
+    return 0;
+  } else if (etapa === 4) {
+    if (tipo === "PROVA") return 60.0;
+    if (tipo === "TRABALHO") return 40.0;
+  }
+  return 0;
+}
+
+function calcMedia(etapa, grades, compTipo) {
+  const isHalf = ["Álgebra", "Geometria", "História Geral", "História do Brasil"].includes(compTipo);
+  const mult = isHalf ? 0.5 : 1.0;
+
+  if (etapa === 4) {
+    const p = parseFloat(grades["PROVA"] || 0);
+    const t = parseFloat(grades["TRABALHO"] || 0);
+    return Math.min(p + t, 60.0);
+  }
+
+  let soma = 0;
+  const itens = (etapa === 1) ? ["AV1", "AV2", "AF", "AQ", "SIM", "PE"] : ["AV1", "AV2", "AF", "SIM", "AQ", "PE"];
+  itens.forEach(t => soma += parseFloat(grades[t] || 0));
+  
+  const max = (etapa === 1) ? (30.0 * mult) : (35.0 * mult);
+  soma = Math.min(soma, max);
+
+  if (etapa !== 1 && grades.REC !== undefined) {
+    const notaRec = parseFloat(grades.REC || 0);
+    if(notaRec > soma) return notaRec;
+  }
+  return soma;
+}
+
+// =========================================================================
+// OPERAÇÕES DO PAINEL DE CONTROLE (CRUDS + REGRAS EXIGIDAS)
+// =========================================================================
+function openCreateStudentModal() {
+  const f = document.getElementById('edit-modal-fields');
+  document.getElementById('edit-modal-title').innerText = "Cadastrar Novo Estudante";
+  f.innerHTML = `
+    <div class="input-group"><label>Nome Completo</label><input id="add-stud-name" placeholder="Ex: CARLOS SILVA"></div>
+    <div class="input-group"><label>Turma / Série</label>
+      <select id="add-stud-group">
+        <option>1ª A</option><option>1ª B</option><option>2ª A</option><option>2ª B</option><option>3ª A</option><option>3ª B</option>
+      </select>
+    </div>`;
+  document.getElementById('edit-modal-save-btn').onclick = async () => {
+    const nome = document.getElementById('add-stud-name').value.toUpperCase().trim();
+    const turma = document.getElementById('add-stud-group').value;
+    if(!nome) return alert("Preencha o nome!");
+    
+    const code = "ALU" + String(db.alunos.length + 1).padStart(3, '0');
+    const pass = "CESE" + String(db.alunos.length + 1).padStart(3, '0');
+
+    await dbFirestore.collection("alunos").add({ nome, turma, code, pass });
+    hideModal('modal-edit');
+  };
+  showModal('modal-edit');
+}
+
+function editStudent(id) {
+  const a = db.alunos.find(x => x.id === id);
+  const f = document.getElementById('edit-modal-fields');
+  document.getElementById('edit-modal-title').innerText = "Editar Estudante";
+  f.innerHTML = `
+    <div class="input-group"><label>Nome Completo</label><input id="edit-stud-name" value="${a.nome}"></div>
+    <div class="input-group"><label>Turma / Série</label>
+      <select id="edit-stud-group">
+        <option ${a.turma==='1ª A'?'selected':''}>1ª A</option>
+        <option ${a.turma==='1ª B'?'selected':''}>1ª B</option>
+        <option ${a.turma==='2ª A'?'selected':''}>2ª A</option>
+        <option ${a.turma==='2ª B'?'selected':''}>2ª B</option>
+        <option ${a.turma==='3ª A'?'selected':''}>3ª A</option>
+        <option ${a.turma==='3ª B'?'selected':''}>3ª B</option>
+      </select>
+    </div>`;
+  document.getElementById('edit-modal-save-btn').onclick = async () => {
+    const nome = document.getElementById('edit-stud-name').value.toUpperCase().trim();
+    const turma = document.getElementById('edit-stud-group').value;
+    await dbFirestore.collection("alunos").doc(id).update({ nome, turma });
+    hideModal('modal-edit');
+  };
+  showModal('modal-edit');
+}
+
+function openCreateCompModal() {
+  const f = document.getElementById('edit-modal-fields');
+  document.getElementById('edit-modal-title').innerText = "Cadastrar Novo Componente";
+  f.innerHTML = `
+    <div class="input-group"><label>Nome do Componente</label><input id="add-comp-name" placeholder="Ex: Biologia Aplicada"></div>
+    <div class="input-group"><label>Regra de Agrupamento</label>
+      <select id="add-comp-type">
+        <option value="normal">Lançamento Padrão Integrado</option>
+        <option value="Álgebra">Álgebra (Sub-área Matemática)</option>
+        <option value="Geometria">Geometria (Sub-área Matemática)</option>
+        <option value="História Geral">História Geral (Sub-área História)</option>
+        <option value="História do Brasil">História do Brasil (Sub-área História)</option>
+      </select>
+    </div>`;
+  document.getElementById('edit-modal-save-btn').onclick = async () => {
+    const nome = document.getElementById('add-comp-name').value.trim();
+    const tipo = document.getElementById('add-comp-type').value;
+    if(!nome) return alert("Preencha o nome da matéria!");
+    await dbFirestore.collection("componentes").add({ nome, tipo });
+    hideModal('modal-edit');
+  };
+  showModal('modal-edit');
+}
+
+function editComp(id) {
+  const c = db.comps.find(x => x.id === id);
+  const f = document.getElementById('edit-modal-fields');
+  document.getElementById('edit-modal-title').innerText = "Editar Componente Curricular";
+  f.innerHTML = `
+    <div class="input-group"><label>Nome do Componente</label><input id="edit-comp-name" value="${c.nome}"></div>
+    <div class="input-group"><label>Regra de Agrupamento</label>
+      <select id="edit-comp-type">
+        <option value="normal" ${c.tipo==='normal'?'selected':''}>Lançamento Padrão Integrado</option>
+        <option value="Álgebra" ${c.tipo==='Álgebra'?'selected':''}>Álgebra</option>
+        <option value="Geometria" ${c.tipo==='Geometria'?'selected':''}>Geometria</option>
+        <option value="História Geral" ${c.tipo==='História Geral'?'selected':''}>História Geral</option>
+        <option value="História do Brasil" ${c.tipo==='História do Brasil'?'selected':''}>História do Brasil</option>
+      </select>
+    </div>`;
+  document.getElementById('edit-modal-save-btn').onclick = async () => {
+    const nome = document.getElementById('edit-comp-name').value.trim();
+    const tipo = document.getElementById('edit-comp-type').value;
+    await dbFirestore.collection("componentes").doc(id).update({ nome, tipo });
+    hideModal('modal-edit');
+  };
+  showModal('modal-edit');
+}
+
+function openCreateProfModal() {
+  const f = document.getElementById('edit-modal-fields');
+  document.getElementById('edit-modal-title').innerText = "Cadastrar Novo Professor";
+  
+  let compCheckboxes = db.comps.map(c => `
+    <div class="checkbox-item">
+      <input type="checkbox" name="prof-comps" value="${c.id}" id="chk-${c.id}">
+      <label for="chk-${c.id}">${c.nome}</label>
+    </div>
+  `).join('');
+
+  f.innerHTML = `
+    <div class="input-group"><label>Nome do Professor</label><input id="add-prof-name" placeholder="Ex: Professor Silva"></div>
+    <div class="input-group"><label>Usuário de Acesso</label><input id="add-prof-user" placeholder="Ex: silva.prof"></div>
+    <div class="input-group"><label>Senha Privada</label><input id="add-prof-pass" value="${Math.random().toString(36).substring(2,8).toUpperCase()}"></div>
+    <div class="input-group"><label style="color:var(--red-primary)">Componentes Vinculados (Obrigatório)*</label>
+      <div class="checkbox-grid">${compCheckboxes}</div>
+    </div>`;
+
+  document.getElementById('edit-modal-save-btn').onclick = async () => {
+    const nome = document.getElementById('add-prof-name').value.trim();
+    const user = document.getElementById('add-prof-user').value.toLowerCase().trim();
+    const pass = document.getElementById('add-prof-pass').value.trim();
+    
+    const checkedBoxes = document.querySelectorAll('input[name="prof-comps"]:checked');
+    if(checkedBoxes.length === 0) {
+      alert("ERRO REGULAMENTAR: O professor deve possuir ao menos um componente curricular associado!");
+      return;
+    }
+    const componentesAssociados = Array.from(checkedBoxes).map(cb => cb.value);
+
+    if(!nome || !user || !pass) return alert("Preencha todos os campos cadastrais.");
+    await dbFirestore.collection("professores").add({ nome, user, pass, componentes: componentesAssociados });
+    hideModal('modal-edit');
+  };
+  showModal('modal-edit');
+}
+
+function editProf(id) {
+  const p = db.profs.find(x => x.id === id);
+  const pComps = p.componentes || [];
+  const f = document.getElementById('edit-modal-fields');
+  document.getElementById('edit-modal-title').innerText = "Editar Informações Docentes";
+
+  let compCheckboxes = db.comps.map(c => `
+    <div class="checkbox-item">
+      <input type="checkbox" name="prof-comps" value="${c.id}" id="chk-${c.id}" ${pComps.includes(c.id)?'checked':''}>
+      <label for="chk-${c.id}">${c.nome}</label>
+    </div>
+  `).join('');
+
+  f.innerHTML = `
+    <div class="input-group"><label>Nome do Professor</label><input id="edit-prof-name" value="${p.nome}"></div>
+    <div class="input-group"><label>Usuário de Acesso</label><input id="edit-prof-user" value="${p.user}"></div>
+    <div class="input-group"><label>Senha Privada</label><input id="edit-prof-pass" value="${p.pass}"></div>
+    <div class="input-group"><label style="color:var(--red-primary)">Componentes Vinculados (Obrigatório)*</label>
+      <div class="checkbox-grid">${compCheckboxes}</div>
+    </div>`;
+
+  document.getElementById('edit-modal-save-btn').onclick = async () => {
+    const nome = document.getElementById('edit-prof-name').value.trim();
+    const user = document.getElementById('edit-prof-user').value.trim();
+    const pass = document.getElementById('edit-prof-pass').value.trim();
+    
+    const checkedBoxes = document.querySelectorAll('input[name="prof-comps"]:checked');
+    if(checkedBoxes.length === 0) {
+      alert("ERRO REGULAMENTAR: O professor deve possuir ao menos um componente curricular associado!");
+      return;
+    }
+    const componentesAssociados = Array.from(checkedBoxes).map(cb => cb.value);
+
+    await dbFirestore.collection("professores").doc(id).update({ nome, user, pass, componentes: componentesAssociados });
+    hideModal('modal-edit');
+  };
+  showModal('modal-edit');
+}
+
+function renderAllCoordLists() {
+  const tba = document.getElementById('render-tb-alunos'); 
+  if(tba) {
+    tba.innerHTML = '';
+    db.alunos.forEach(a => {
+      tba.innerHTML += `<tr><td><b>${a.nome}</b></td><td>${a.turma}</td><td><code>${a.code}</code></td><td><code>${a.pass}</code></td>
+      <td><button class="btn-action" onclick="editStudent('${a.id}')">✏️</button> <button class="btn-action" onclick="if(confirm('Excluir estudante?')) dbFirestore.collection('alunos').doc('${a.id}').delete()">✕</button></td></tr>`;
+    });
+  }
+  
+  const tbc = document.getElementById('render-tb-comps'); 
+  if(tbc) {
+    tbc.innerHTML = '';
+    db.comps.forEach(c => {
+      tbc.innerHTML += `<tr><td><b>${c.nome}</b></td><td><code>${c.tipo.toUpperCase()}</code></td>
+      <td><button class="btn-action" onclick="editComp('${c.id}')">✏️</button> <button class="btn-action" onclick="if(confirm('Remover componente?')) dbFirestore.collection('componentes').doc('${c.id}').delete()">✕</button></td></tr>`;
+    });
+  }
+  
+  const tbp = document.getElementById('tb-render-profs'); 
+  if(tbp) {
+    tbp.innerHTML = '';
+    db.profs.forEach(p => {
+      const nomesMaterias = (p.componentes || []).map(cid => {
+        const c = db.comps.find(cx => cx.id === cid);
+        return c ? c.nome : 'Desconhecido';
+      }).join(', ');
+
+      tbp.innerHTML += `<tr><td><b>${p.nome}</b></td><td>${p.user}</td><td><small>${nomesMaterias || 'Nenhum'}</small></td>
+      <td><button class="btn-action" onclick="editProf('${p.id}')">✏️</button> <button class="btn-action" onclick="if(confirm('Remover professor?')) dbFirestore.collection('professores').doc('${p.id}').delete()">✕</button></td></tr>`;
+    });
+  }
+}
+
+// =========================================================================
+// PROCESSAMENTO DOS FORMULÁRIOS DINÂMICOS DE LANÇAMENTOS
+// =========================================================================
+function generateGradesForm(isP) {
+  const sId = document.getElementById(isP ? 'filter-p-student' : 'filter-c-student').value;
+  const cId = document.getElementById(isP ? 'filter-p-subject' : 'filter-c-subject').value;
+  const area = document.getElementById(isP ? 'area-form-notas-prof' : 'area-form-notas-master');
+  
+  if(!sId || !cId) { area.innerHTML = ''; return; }
+  const comp = db.comps.find(x => x.id === cId);
+  const activeStage = getCurrentActiveStage();
+  
+  let h = '';
+  
+  for(let e = 1; e <= 3; e++) {
+    const grades = (db.notas[sId+'_'+cId+'_E'+e]) || {};
+    const isLockedForTeacher = isP && (e !== activeStage);
+
+    h += `<div class="stage-section-banner ${isLockedForTeacher ? 'locked' : ''}">
+            <h4>Etapa ${e} ${e===1?'(Total: 30pt | Mín: 18pt)':'(Total: 35pt | Mín: 21pt)'}</h4>
+            ${isLockedForTeacher ? '<span class="lock-badge">🔒 Trancado (Coordenação)</span>' : '<span class="lock-badge" style="background:#10B981">🔓 Liberado para Edição</span>'}
+          </div>
+          <div class="grades-input-grid">`;
+    
+    const tipos = (e === 1) ? ["AV1", "AV2", "AF", "AQ", "SIM", "PE"] : ["AV1", "AV2", "AF", "SIM", "AQ", "PE", "REC"];
+    
+    tipos.forEach(t => {
+      const p = getScaleFreePeso(e, t, comp.tipo);
+      const isInputDisabled = isLockedForTeacher ? 'disabled' : '';
+      h += `<div class="grade-input-card">
+              <label>${t}</label><span>Max ${p}</span>
+              <input type="number" step="0.1" max="${p}" min="0" data-e="${e}" data-t="${t}" ${isInputDisabled} value="${grades[t]!==undefined?grades[t]:''}">
+            </div>`;
+    });
+    h += `</div>`;
+  }
+
+  const gradesRF = (db.notas[sId+'_'+cId+'_E4']) || {};
+  const isRFLockedTeacher = isP; 
+  h += `<div class="stage-section-banner ${isRFLockedTeacher ? 'locked' : ''}" style="background:#4338CA">
+          <h4>Recuperação Final (Valor: 100 pontos | Teto Máximo Registro: 60)</h4>
+          ${isRFLockedTeacher ? '<span class="lock-badge">🔒 Trancado (Coordenação)</span>' : '<span class="lock-badge" style="background:#10B981">🔓 Liberado</span>'}
+        </div>
+        <div class="grades-input-grid">
+          <div class="grade-input-card">
+            <label>PROVA</label><span>Max 60</span>
+            <input type="number" step="0.1" max="60" min="0" data-e="4" data-t="PROVA" ${isRFLockedTeacher?'disabled':''} value="${gradesRF['PROVA']!==undefined?gradesRF['PROVA']:''}">
+          </div>
+          <div class="grade-input-card">
+            <label>TRABALHO</label><span>Max 40</span>
+            <input type="number" step="0.1" max="40" min="0" data-e="4" data-t="TRABALHO" ${isRFLockedTeacher?'disabled':''} value="${gradesRF['TRABALHO']!==undefined?gradesRF['TRABALHO']:''}">
+          </div>
+        </div>`;
+
+  h += `<button class="btn-submit btn-full" style="margin-top:10px" onclick="saveGrades('${sId}','${cId}',${isP})">Salvar Notas</button>`;
+  area.innerHTML = h;
+}
+
+function getScaleFreePeso(etapa, tipo, compTipo) {
+  return getPeso(etapa, tipo, compTipo);
+}
+
+function saveGrades(sId, cId, isP) {
+  const area = document.getElementById(isP ? 'area-form-notas-prof' : 'area-form-notas-master');
+  const batch = dbFirestore.batch();
+  const activeStage = getCurrentActiveStage();
+
+  for(let e = 1; e <= 4; e++) {
+    if (isP && e !== activeStage) continue; 
+
+    const data = {};
+    let temDado = false;
+    area.querySelectorAll(`input[data-e="${e}"]`).forEach(i => { 
+      if(i.value !== '') {
+        data[i.dataset.t] = parseFloat(i.value); 
+        temDado = true;
+      }
+    });
+
+    if(temDado) {
+      batch.set(dbFirestore.collection("notas").doc(sId+'_'+cId+'_E'+e), data, {merge:true});
+    }
+  }
+  
+  batch.commit().then(() => {
+    alert("Notas sincronizadas com sucesso no Firebase!");
+  });
+}
+
+// =========================================================================
+// MONTAGEM DE BOLETIM DA FAMÍLIA (COM AGRUPAMENTOS REVISADOS)
+// =========================================================================
+function buildFamilyReport(a) {
+  document.getElementById('lbl-fam-student-name').innerText = a.nome;
+  document.getElementById('lbl-fam-student-group').innerText = a.turma;
+  const cont = document.getElementById('container-boletim-etapas'); cont.innerHTML = '';
+  const alertCont = document.getElementById('container-alertas-familia'); alertCont.innerHTML = '';
+  const f = db.faltas[a.id] || {};
+  
+  const report = {};
+  
+  db.comps.forEach(c => {
+    let areaChave = c.nome;
+    if(["Álgebra", "Geometria"].includes(c.tipo)) areaChave = "Matemática";
+    if(["História Geral", "História do Brasil"].includes(c.tipo)) areaChave = "História";
+    
+    if(!report[areaChave]) {
+      report[areaChave] = { name: areaChave, stages: {1:0, 2:0, 3:0}, rf: 0, details: [], lowGradesCount: 0 };
+    }
+    
+    const row = { name: c.nome, e: {}, rf: 0 };
+    
+    for(let e = 1; e <= 3; e++) {
+      const grades = db.notas[a.id+'_'+c.id+'_E'+e] || {};
+      const media = calcMedia(e, grades, c.tipo);
+      row.e[e] = { media, grades };
+      report[areaChave].stages[e] += media;
+      
+      const minNecessario = (e === 1) ? 18.0 : 21.0;
+      const mult = ["Álgebra", "Geometria", "História Geral", "História do Brasil"].includes(c.tipo) ? 0.5 : 1.0;
+      if (media > 0 && media < (minNecessario * mult)) report[areaChave].lowGradesCount++;
+    }
+
+    const gradesRF = db.notas[a.id+'_'+c.id+'_E4'] || {};
+    const mediaRF = calcMedia(4, gradesRF, c.tipo);
+    row.rf = mediaRF;
+    report[areaChave].rf += mediaRF;
+
+    report[areaChave].details.push(row);
+  });
+
+  Object.keys(report).sort().forEach(k => {
+    const r = report[k];
+    let h = `<div class="subject-report-card"><div class="subject-title">${r.name}</div>`;
+    
+    r.details.forEach(d => {
+      if(r.name !== d.name) {
+        h += `<div style="font-weight:700; color:var(--navy-light); margin-bottom:8px; font-size:0.9rem;">▸ Subcomponente: ${d.name}</div>`;
+      }
+      
+      for(let e = 1; e <= 3; e++) {
+        const m = d.e[e].media;
+        const subComp = db.comps.find(cx => cx.name === d.name);
+        const mult = ["Álgebra", "Geometria", "História Geral", "História do Brasil"].includes(subComp.tipo) ? 0.5 : 1.0;
+        const minEtapa = ((e === 1) ? 18.0 : 21.0) * mult;
+        
+        const statusText = m >= minEtapa ? 'Aproveitamento OK' : 'Abaixo da Média';
+        const statusClass = m >= minEtapa ? 'aprovado' : 'reprovado';
+
+        if(m > 0 || f['E'+e] > 0) {
+          h += `<div class="grade-pills-row">
+            <span class="grade-pill-item"><b>Etapa ${e}:</b> Nota Final: <b>${m.toFixed(1)}</b> | Ausências: <b>${f['E'+e]||0}</b></span>
+            <span class="stage-status-badge ${statusClass}">${statusText}</span>
+          </div>`;
+        }
+      }
+
+      if(d.rf > 0) {
+        h += `<div class="grade-pills-row" style="background: #EEF2F6; border-left: 4px solid #4338CA;">
+          <span class="grade-pill-item" style="color:#4338CA;"><b>Recuperação Final:</b> Nota Registrada: <b>${d.rf.toFixed(1)}</b> (Teto Aplicado)</span>
+        </div>`;
+      }
+    });
+
+    const totalAnualRegular = r.stages[1] + r.stages[2] + r.stages[3];
+    let notaExibidaFinal = totalAnualRegular;
+    let notaLabel = "SOMA DA ÁREA DE CONHECIMENTO (TOTAL ANUAL)";
+
+    if(r.rf > 0) {
+      notaExibidaFinal = r.rf;
+      notaLabel = "NOTA FINAL CONSOLIDADA DA ÁREA (PÓS-RECUPERAÇÃO)";
+    }
+
+    h += `<div class="subject-footer-row">
+            <span>${notaLabel}</span>
+            <span class="final-stage-grade ${notaExibidaFinal>=60?'ok':'bad'}">${notaExibidaFinal.toFixed(1)} / 100.0</span>
+          </div></div>`;
+    
+    cont.innerHTML += h;
+
+    if(r.lowGradesCount >= 2) {
+      const msg = `Atenção: O estudante apresenta rendimento abaixo da média em múltiplas etapas na área de <b>${r.name}</b>. Solicitamos agendamento com os orientadores.`;
+      alertCont.innerHTML += `<div class="danger-banner-alert"><h4>⚠️ ALERTA DE RENDIMENTO CRÍTICO</h4><p>${msg}</p></div>`;
+    }
+  });
+}
+
+// =========================================================================
+// AUXILIARES DE INTERFACE E ENGENHARIA DE SESSÃO
+// =========================================================================
+function executePhyProfLogin() {
+  const u = document.getElementById('login-p-user').value.toLowerCase().trim();
+  const p = document.getElementById('login-p-pass').value.trim();
+  
+  const match = db.profs.find(x => x.user.toLowerCase() === u && x.pass === p);
+  if(match) { 
+    document.getElementById('login-error-msg').style.display='none';
+    document.getElementById('lbl-prof-name').innerText = "Prof(a). " + match.nome; 
+    bootScreen('screen-prof', 'prof', match); 
+    
+    const filterSub = document.getElementById('filter-p-subject');
+    filterSub.innerHTML = '<option value="">Selecione...</option>';
+    db.comps.filter(c => (match.componentes || []).includes(c.id)).forEach(c => {
+      filterSub.innerHTML += `<option value="${c.id}">${c.nome}</option>`;
+    });
+  } else {
+    document.getElementById('login-error-msg').style.display='block';
+  }
+}
+
+function generateAttendanceForm() {
+  const sId = document.getElementById('abs-student').value;
+  if(!sId) { document.getElementById('area-form-faltas').innerHTML = ''; return; }
+  const f = db.faltas[sId] || {};
+  document.getElementById('area-form-faltas').innerHTML = `
+    <div class="grades-input-grid" style="margin-top:20px;">
+      ${[1,2,3].map(e => `<div class="grade-input-card"><label>Faltas Etapa ${e}</label><input type="number" id="fe${e}" value="${f['E'+e]||0}"></div>`).join('')}
+    </div>
+    <button class="btn-submit btn-full" onclick="saveFaltas('${sId}')">Salvar Faltas</button>`;
+}
+
+function saveFaltas(sId) {
+  const d = { 
+    E1: parseInt(document.getElementById('fe1').value) || 0, 
+    E2: parseInt(document.getElementById('fe2').value) || 0, 
+    E3: parseInt(document.getElementById('fe3').value) || 0 
+  };
+  dbFirestore.collection("faltas").doc(sId).set(d).then(() => alert("Faltas salvas!"));
+}
+
+function changeLoginRole(r, b) {
+  document.getElementById('login-error-msg').style.display='none';
+  document.querySelectorAll('.role-tab').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  ['coord','prof','fam'].forEach(x => document.getElementById('form-block-'+x).style.display = (x===r?'block':'none'));
+}
+
+function bootScreen(sId, role, user) {
+  currentSessionRole = role; currentSessionUser = user;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(sId).classList.add('active');
+}
+
+function executeCoordLogin() {
+  if(document.getElementById('login-c-pass').value === db.masterPass) {
+    document.getElementById('login-error-msg').style.display='none';
+    bootScreen('screen-coord', 'coord', {n: 'Coord'});
+  } else {
+    document.getElementById('login-error-msg').style.display='block';
+  }
+}
+
+function executeFamilyLogin() {
+  const c = document.getElementById('login-f-code').value.toUpperCase().trim();
+  const p = document.getElementById('login-f-pass').value.trim();
+  const match = db.alunos.find(x => x.code.toUpperCase() === c && x.pass === p);
+  if(match) { 
+    document.getElementById('login-error-msg').style.display='none';
+    bootScreen('family-screen', 'fam', match); 
+    buildFamilyReport(match); 
+  } else {
+    document.getElementById('login-error-msg').style.display='block';
+  }
+}
+
+function performLogout() { 
+  location.reload(); 
+}
+
+function navigateSubTab(p, b) {
+  document.querySelectorAll('.nav-tab-item').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.content-panel').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); document.getElementById('pane-'+p).classList.add('active');
+}
+
+function syncStudentDropdown(gId, sId, subId) {
+  const g = document.getElementById(gId).value;
+  const s = document.getElementById(sId); s.innerHTML = '<option value="">Selecione...</option>';
+  db.alunos.filter(x => x.turma === g).forEach(a => s.innerHTML += `<option value="${a.id}">${a.nome}</option>`);
+}
+
+function syncSubjectDropdown(sId, subId) {
+  const sub = document.getElementById(subId); sub.innerHTML = '<option value="">Selecione...</option>';
+  if(currentSessionRole === 'prof') {
+    db.comps.filter(c => (currentSessionUser.componentes || []).includes(c.id)).forEach(c => sub.innerHTML += `<option value="${c.id}">${c.nome}</option>`);
+  } else {
+    db.comps.forEach(c => sub.innerHTML += `<option value="${c.id}">${c.nome}</option>`);
+  }
+}
+
+function showModal(id, text) { if(text) document.getElementById(id+'-text').innerHTML = text; document.getElementById(id).classList.add('active'); }
+function hideModal(id) { document.getElementById(id).classList.remove('active'); }
+</script>
+</body>
+</html>
